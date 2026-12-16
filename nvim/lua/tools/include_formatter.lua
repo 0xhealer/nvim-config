@@ -1,12 +1,7 @@
--- lua/salar/tools/include_formatter.lua
 local M = {}
 
------------------------------------------------------------------------
--- Standard library header allow-list (C + C++ up to C++23)
------------------------------------------------------------------------
-
 local STD_HEADERS = {
-	-- C headers
+
 	"assert.h", "ctype.h", "errno.h", "fenv.h", "float.h",
 	"inttypes.h", "limits.h", "locale.h", "math.h",
 	"setjmp.h", "signal.h", "stdarg.h", "stdbool.h",
@@ -14,7 +9,6 @@ local STD_HEADERS = {
 	"string.h", "tgmath.h", "time.h", "uchar.h",
 	"wchar.h", "wctype.h", "cstddef",
 
-	-- C++ headers
 	"algorithm", "any", "array", "atomic", "barrier", "bit",
 	"bitset", "charconv", "chrono", "codecvt", "compare",
 	"complex", "concepts", "condition_variable", "coroutine",
@@ -42,18 +36,13 @@ for _, h in ipairs(STD_HEADERS) do
 end
 
 local function is_std_header(path)
-	-- Accept both <vector> and <sys/types.h>-style headers
+
 	if STD_SET[path] then
 		return true
 	end
 	local base = path:match("([^/]+)$")
 	return base and STD_SET[base] or false
 end
-
-
------------------------------------------------------------------------
--- Parsing utilities
------------------------------------------------------------------------
 
 local function parse_include(line)
 	local delim, path = line:match('^%s*#include%s*([<"])(.-)([>"])%s*$')
@@ -110,7 +99,7 @@ end
 local function has_noincludeformat_marker(lines)
 	for _, line in ipairs(lines) do
 		if is_blank(line) then
-			-- skip leading blank lines
+
 		elseif line:match("^%s*//%s*noincludeformat%s*$") then
 			return true
 		else
@@ -123,10 +112,6 @@ end
 local function is_comment(line)
 	return line:match("^%s*//") or line:match("^%s*/%*")
 end
-
------------------------------------------------------------------------
--- Include block detection
------------------------------------------------------------------------
 
 local function detect_include_block(lines)
 	local depth = 0
@@ -178,10 +163,6 @@ local function detect_include_block(lines)
 		include_items = items,
 	}
 end
-
------------------------------------------------------------------------
--- Formatting
------------------------------------------------------------------------
 
 local function normalize_include(kind, path)
 	if kind == "angle" then
@@ -274,10 +255,6 @@ local function format_block(bufnr, include_items)
 
 	return out
 end
-
------------------------------------------------------------------------
--- Entry point
------------------------------------------------------------------------
 
 function M.format(bufnr)
 	bufnr = bufnr or vim.api.nvim_get_current_buf()

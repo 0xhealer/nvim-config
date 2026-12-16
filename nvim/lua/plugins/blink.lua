@@ -1,69 +1,51 @@
-local icons = require("utils.icons")
+-- Completion (blink.cmp) with friendly-snippets.
 
-vim.pack.add({ { src = "https://github.com/saghen/blink.cmp", version = vim.version.range("^1") } })
+require('packinstall').add {
+  { src = 'https://github.com/saghen/blink.cmp', version = vim.version.range '^1' },
+  'https://github.com/rafamadriz/friendly-snippets',
+}
 
----@module 'blink.cmp'
----@type blink.cmp.Config
-require("blink.cmp").setup({
-	snippets = {
-		preset = "default",
-	},
-	completion = {
-		accept = {
-			auto_brackets = {
-				enabled = true,
-			},
-		},
-		menu = {
-			border = "none",
-			draw = {
-				treesitter = { "lsp" },
-			},
-		},
-		documentation = {
-			auto_show = true,
-			auto_show_delay_ms = 200,
-		},
-		ghost_text = {
-			-- TODO: Specify AI completion
-			enabled = vim.g.ai_cmp,
-		},
-	},
-
-	cmdline = {
-		enabled = true,
-		keymap = {
-			preset = "cmdline",
-			["<Right>"] = false,
-			["<Left>"] = false,
-			-- Explicit, matching the same reasoning as the main Insert-mode
-			-- keymap block below: "cmdline" is a distinct preset from
-			-- "default"/"enter"/"super-tab", not confirmed to inherit their
-			-- Up/Down behavior, so set directly rather than assumed.
-			["<Down>"] = { "select_next", "fallback" },
-			["<Up>"] = { "select_prev", "fallback" },
-		},
-		completion = {
-			list = { selection = { preselect = false } },
-			menu = {
-				auto_show = function(ctx)
-					return vim.fn.getcmdtype() == ":"
-				end,
-			},
-			ghost_text = { enabled = true },
-		},
-	},
-
-	keymap = {
-		preset = "enter",
-		["<C-y>"] = { "select_and_accept" },
-		-- Explicit, rather than relying on the "enter" preset's documented
-		-- (but here, apparently not-working) Up/Down fallback alongside C-n/C-p.
-		["<Down>"] = { "select_next", "fallback" },
-		["<Up>"] = { "select_prev", "fallback" },
-	},
-
-	appearance = {
-		kind_icons = icons.kinds,
-	},
-})
+-- Completion. `enter` accepts, <C-n>/<C-p> move, <C-Space> opens. See `:help blink-cmp`
+require('blink.cmp').setup {
+  keymap = {
+    preset = 'enter',
+    ['<Tab>'] = { 'snippet_forward', 'select_and_accept', 'fallback' },
+    ['<S-Tab>'] = { 'snippet_backward', 'fallback' },
+  },
+  appearance = { nerd_font_variant = 'mono' },
+  completion = {
+    ghost_text = { enabled = true }, -- preview of the selected item inline
+    documentation = { auto_show = true, auto_show_delay_ms = 200 },
+    menu = {
+      border = 'rounded',
+      draw = {
+        columns = { { 'kind_icon' }, { 'label', 'label_description', gap = 1 }, { 'kind' } },
+        components = {
+          -- icons from mini.icons (Nerd Font), coloured per kind
+          kind_icon = {
+            text = function(ctx)
+              return (MiniIcons.get('lsp', ctx.kind)) .. ' '
+            end,
+            highlight = function(ctx)
+              local _, hl = MiniIcons.get('lsp', ctx.kind)
+              return hl
+            end,
+          },
+        },
+      },
+    },
+  },
+  signature = { enabled = true },
+  -- the command line (:, /, ?) completes too
+  -- nothing is preselected on the command line, so `:w<CR>` runs `w` instead of accepting `wall`.
+  -- <Tab> / <C-n> pick an item, then <CR> accepts it.
+  cmdline = {
+    keymap = { preset = 'inherit' },
+    completion = {
+      menu = { auto_show = true },
+      list = { selection = { preselect = false, auto_insert = false } },
+      ghost_text = { enabled = false },
+    },
+  },
+}
+vim.lsp.config('*', { capabilities = require('blink.cmp').get_lsp_capabilities() })

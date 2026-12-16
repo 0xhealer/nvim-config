@@ -23,7 +23,7 @@ local function join_path(parts, from_idx, to_idx)
 end
 
 local function find_project_root(path)
-	return vim.fs.root(path, { ".git", "compile_commands.json", "compile_flags.txt" }) or vim.loop.cwd()
+	return vim.fs.root(path, { ".git", "compile_commands.json", "compile_flags.txt" }) or vim.uv.cwd()
 end
 
 local function file_count_by_name(root, filename)
@@ -64,8 +64,6 @@ local function compute_replacements(old_abs, new_abs)
 		}
 	end
 
-	-- Basename-only replacement can be ambiguous. This runs after the rename,
-	-- so the old basename is usually gone; allow zero or one remaining match.
 	local old_base = old_parts[#old_parts]
 	local new_base = new_parts[#new_parts]
 	if old_base ~= new_base and file_count_by_name(root, old_base) <= 1 then
@@ -177,11 +175,14 @@ local function rewrite_includes_in_project(old_abs, new_abs)
 	return changed_files
 end
 
+-- Nvim 0.13 moved vim.uri_from_fname to vim.uri.from_fname (the old name is deprecated); older builds only have the old one
+local uri_from_fname = (type(vim.uri) == 'table' and vim.uri.from_fname) or vim.uri_from_fname
+
 local function apply_lsp_file_rename(old_abs, new_abs)
 	local files = {
 		{
-			oldUri = vim.uri_from_fname(old_abs),
-			newUri = vim.uri_from_fname(new_abs),
+			oldUri = uri_from_fname(old_abs),
+			newUri = uri_from_fname(new_abs),
 		},
 	}
 

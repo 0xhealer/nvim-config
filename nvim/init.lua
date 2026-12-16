@@ -1,14 +1,84 @@
+-- no remote-plugin providers are used, so skip their health warnings and startup probes
+for _, p in ipairs { 'node', 'perl', 'python3', 'ruby' } do
+  vim.g['loaded_' .. p .. '_provider'] = 0
+end
+
 if vim.loader then
   vim.loader.enable()
 end
 
-require("core.options")
-require("core.autocmds")
-require("core.commands")
-require("core.ui")
-require("utils")
-require("plugins")
--- Loaded last, on purpose: keymaps below reference plugins (Snacks,
--- bufferline, gitsigns, multicursor-nvim, conform, oil, ...), so every
--- plugin needs to already be installed and set up by the time this runs.
-require("core.keymaps")
+-- Nvim 0.13 deprecates vim.F.if_nil for vim.nonnil (same behaviour). plenary.nvim still calls it, so point the old name
+-- at the new function before any plugin loads; this keeps :checkhealth vim.deprecated clean. Older Nvim has no vim.nonnil.
+if vim.nonnil and vim.F then
+  vim.F.if_nil = vim.nonnil
+end
+
+-- Windows: a terminal opened before the toolchains were installed has a stale PATH, so make sure the
+-- language tools (go, cargo, python, node, the Build Tools clang) are reachable for Mason, LSP and treesitter.
+if vim.fn.has 'win32' == 1 then
+  local home = vim.env.USERPROFILE or ''
+  local dirs = {
+    home .. '\\.cargo\\bin',
+    home .. '\\go\\bin',
+    (vim.env.APPDATA or '') .. '\\npm',
+    (vim.env.ProgramFiles or '') .. '\\Go\\bin',
+    (vim.env.ProgramFiles or '') .. '\\nodejs',
+    (vim.env.ProgramFiles or '') .. '\\PowerShell\\7',
+  }
+  for _, py in ipairs(vim.fn.glob((vim.env.LOCALAPPDATA or '') .. '\\Programs\\Python\\Python3*', false, true)) do
+    table.insert(dirs, py)
+    table.insert(dirs, py .. '\\Scripts')
+  end
+  for _, d in ipairs(vim.fn.glob((vim.env['ProgramFiles(x86)'] or '') .. '\\Microsoft Visual Studio\\*\\BuildTools\\VC\\Tools\\Llvm\\x64\\bin', false, true)) do
+    table.insert(dirs, d)
+  end
+  local path = ';' .. (vim.env.PATH or ''):lower() .. ';'
+  for _, d in ipairs(dirs) do
+    if vim.fn.isdirectory(d) == 1 and not path:find(';' .. d:lower() .. ';', 1, true) then
+      vim.env.PATH = vim.env.PATH .. ';' .. d
+    end
+  end
+end
+
+-- Is PowerShell 7 usable? vim.fn.executable() says no for the Store/winget app-execution alias (a reparse point in
+-- WindowsApps), although starting `pwsh` works, so a quick test run is the second opinion. Result: vim.g.dots_has_pwsh.
+vim.g.dots_has_pwsh = false
+if vim.fn.has 'win32' == 1 then
+  if vim.fn.executable 'pwsh' == 1 then
+    vim.g.dots_has_pwsh = true
+  else
+    local ok, job = pcall(vim.system, { 'pwsh', '-NoLogo', '-NoProfile', '-Command', 'exit 0' })
+    if ok then
+      local done, res = pcall(function() return job:wait(5000) end)
+      vim.g.dots_has_pwsh = done and res.code == 0
+    end
+  end
+end
+
+-- Windows: terminals, :! and :make run through PowerShell 7 (pwsh), the shell used in Windows Terminal.
+-- Falls back to Windows PowerShell 5.1 when pwsh is not installed. See :help shell-powershell
+if vim.fn.has 'win32' == 1 then
+  local sh = vim.g.dots_has_pwsh and 'pwsh' or (vim.fn.executable 'powershell' == 1 and 'powershell' or nil)
+  if sh then
+    vim.o.shell = sh
+    vim.o.shellcmdflag = '-NoLogo -NoProfile -ExecutionPolicy RemoteSigned -Command [Console]::InputEncoding=[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;'
+    vim.o.shellredir = '2>&1 | %%{ "$_" } | Out-File %s; exit $LastExitCode'
+    vim.o.shellpipe = '2>&1 | %%{ "$_" } | Tee-Object %s; exit $LastExitCode'
+    vim.o.shellquote = ''
+    vim.o.shellxquote = ''
+  end
+end
+
+
+require 'keymaps'
+require 'settings'
+require('plugins').load 'core'
+require 'prime'
+require 'agentic'
+require 'c_tools'
+require 'snippets'
+require('plugins').load 'ide'
+require('plugins').clean_stale()
+require 'env_hide'
+require 'rust_tools'
+require 'keyhelp'
