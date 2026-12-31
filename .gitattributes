@@ -1,5 +1,5 @@
 # Set default behavior: auto-detect text files and normalize line endings to LF
-* text=auto
+* text=auto eol=lf
 
 # Enforce LF (Linux/Mac) line endings for source code files
 *.js text eol=lf
